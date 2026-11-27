@@ -179,12 +179,13 @@ def star_field(
     radius_deg: float,
     mag_limit: float | None = None,
 ) -> go.Figure:
-    """Grafica el campo estelar proyectado con escala angular, FOV y retícula central."""
+    """Grafica el campo estelar proyectado con escala angular, FOV, retícula y color aproximado por BP-RP."""
     s = project(df, ra_deg, dec_deg, radius_deg)
     r = float(np.rad2deg(np.tan(np.deg2rad(float(radius_deg)))))
     pad = r * 1.08
 
     fig = go.Figure()
+    has_neutral = False
 
     if not s.empty:
         m = pd.to_numeric(s["phot_g_mean_mag"], errors="coerce").to_numpy()
@@ -193,24 +194,85 @@ def star_field(
             np.clip(12.0 * (10.0 ** (-0.12 * (m - 6.0))), 2.0, 18.0),
             4.0,
         )
-        source_ids = s["source_id"].astype(str)
-        customdata = np.column_stack([source_ids, m])
 
-        fig.add_trace(
-            go.Scatter(
-                x=s["x"],
-                y=s["y"],
-                mode="markers",
-                name="Fuentes Gaia",
-                marker=dict(size=size, color="#DCEBFF", opacity=0.9),
-                customdata=customdata,
-                hovertemplate=(
-                    "Gaia %{customdata[0]}<br>"
-                    "G = %{customdata[1]:.2f}<br>"
-                    "x = %{x:.3f}°, y = %{y:.3f}°<extra></extra>"
-                ),
+        if "bp_rp" in s.columns:
+            bp_rp = pd.to_numeric(s["bp_rp"], errors="coerce").to_numpy()
+        else:
+            bp_rp = np.full(len(s), np.nan)
+
+        has_color = np.isfinite(bp_rp)
+        has_neutral = bool((~has_color).any())
+
+        # Escala aproximada azul -> blanco -> naranja -> rojo (no representa temperatura exacta)
+        bprp_scale = [
+            [0.00, "#60A5FA"],
+            [0.25, "#DCEBFF"],
+            [0.45, "#FFFBEB"],
+            [0.70, "#FDBA74"],
+            [1.00, "#F87171"],
+        ]
+
+        if has_color.any():
+            s_col = s.loc[has_color]
+            custom_col = pd.DataFrame(
+                {
+                    "source_id": s_col["source_id"].astype(str).to_numpy(),
+                    "g": m[has_color],
+                    "bp_rp": bp_rp[has_color],
+                }
             )
-        )
+            fig.add_trace(
+                go.Scatter(
+                    x=s_col["x"],
+                    y=s_col["y"],
+                    mode="markers",
+                    name="Fuentes con BP-RP",
+                    marker=dict(
+                        size=size[has_color],
+                        color=bp_rp[has_color],
+                        colorscale=bprp_scale,
+                        cmin=-0.2,
+                        cmax=2.6,
+                        opacity=0.92,
+                        colorbar=dict(
+                            title="BP − RP<br>(color aprox.)",
+                            thickness=14,
+                        ),
+                    ),
+                    customdata=custom_col,
+                    hovertemplate=(
+                        "Gaia %{customdata[0]}<br>"
+                        "G = %{customdata[1]:.2f}<br>"
+                        "BP − RP = %{customdata[2]:.2f}<br>"
+                        "x = %{x:.3f}°, y = %{y:.3f}°<extra></extra>"
+                    ),
+                )
+            )
+
+        if has_neutral:
+            s_neu = s.loc[~has_color]
+            custom_neu = pd.DataFrame(
+                {
+                    "source_id": s_neu["source_id"].astype(str).to_numpy(),
+                    "g": m[~has_color],
+                }
+            )
+            fig.add_trace(
+                go.Scatter(
+                    x=s_neu["x"],
+                    y=s_neu["y"],
+                    mode="markers",
+                    name="Sin BP-RP (neutro)",
+                    marker=dict(size=size[~has_color], color="#CBD5E1", opacity=0.85),
+                    customdata=custom_neu,
+                    hovertemplate=(
+                        "Gaia %{customdata[0]}<br>"
+                        "G = %{customdata[1]:.2f}<br>"
+                        "BP − RP = N/D<br>"
+                        "x = %{x:.3f}°, y = %{y:.3f}°<extra></extra>"
+                    ),
+                )
+            )
     else:
         fig.add_annotation(
             x=0,
@@ -246,7 +308,8 @@ def star_field(
             f"| Fuentes: {len(s)}"
         ),
         template="plotly_dark",
-        showlegend=False,
+        showlegend=has_neutral,
+        legend=dict(orientation="h", yanchor="bottom", y=-0.22, xanchor="center", x=0.5),
     )
     fig.update_xaxes(
         range=[pad, -pad],

@@ -104,3 +104,16 @@ def test_track_target():
     )
     assert {"time", "alt_deg", "az_deg", "ha_h", "allowed"}.issubset(track.columns)
     assert track["allowed"].tolist() == [True, True, True, False, False]
+
+def test_star_field_bprp_and_nan():
+    df = pd.DataFrame(
+        {
+            "source_id": ["AZUL", "ROJA", "SIN_COLOR"],
+            "ra": [56.75, 57.00, 56.50],
+            "dec": [24.12, 24.30, 23.95],
+            "phot_g_mean_mag": [6.0, 9.0, 11.0],
+            "bp_rp": [-0.1, 2.4, np.nan],
+        }
+    )
+    fig = star_field(df, 56.75, 24.12, 1.0, mag_limit=15)
+    assert len(fig.data) == 2

@@ -1,177 +1,335 @@
-# STELLARIS — Parte A | Motor astronómico
+# STELLARIS — Parte A
 
-**Objetivo:** calcular la posición topocéntrica de una dirección celeste fija y aplicar las restricciones del reto 11 de CoAfina. Este módulo no consulta Gaia, VizieR ni otros servicios al ejecutarse. Es una simulación formativa; no controla telescopios físicos.
+El propósito de este módulo es calcular la posición de un objeto celeste
+respecto a un observador y determinar si el telescopio puede apuntar hacia
+él bajo las condiciones establecidas en el reto 11 de CoAfina 2026.
 
-## 1. Archivos entregados
+Para la visualización de los campos estelares se utilizarán datos del catálogo astronómico Gaia DR3. El motor astronómico recibe las coordenadas celestes en el sistema de referencia ICRS y calcula su posición respecto al observador mediante Astropy. La consulta y el procesamiento del catálogo se realizan en un módulo independiente.
 
-| Archivo | Uso |
+## 1. Archivos del módulo
+
+| Archivo | Descripción |
 |---|---|
-| `astro.py` | Conversión local → UTC, motor de coordenadas, validación y geometría esférica de referencia |
-| `demo_astro.py` | Cuatro casos reproducibles con el centro aproximado de las Pléyades (M45) |
-| `tests/test_astro.py` | 39 pruebas automatizadas |
-| `docs/casos_motor_A.csv` | Resultados calculados de la demostración, no observaciones instrumentales |
-| `README_Parte_A.md` | Instrucciones de ejecución y de integración |
+| `astro.py` | Cálculos astronómicos y validación de restricciones. |
+| `demo_astro.py` | Ejemplos de observación desde Riobamba. |
+| `tests/test_astro.py` | Pruebas automatizadas del motor. |
+| `docs/casos_motor_A.csv` | Resultados numéricos de los casos de estudio. |
+| `README_Parte_A.md` | Documentación del módulo. |
 
-## 2. Preparar Windows y Visual Studio Code
+## 2. Configuración del entorno de trabajo
 
-Si el equipo ya clonó el repositorio, abrir **esa carpeta** en VS Code (File → Open Folder). En Terminal → New Terminal, seleccionar PowerShell. Desde la raíz del proyecto:
+El proyecto utiliza Python 3.11 y Visual Studio Code.
+
+Una vez clonado el repositorio, abrimos la carpeta `stellaris` en VS Code
+y seleccionamos nuestra rama de trabajo:
 
 ~~~powershell
-Get-Location
-Get-ChildItem
-py -3.11 --version
+git switch A
 ~~~
 
-Si aún no se creó el repositorio, trabajar temporalmente en una carpeta propia. Si no hay Python 3.11, instalarlo desde el sitio oficial y abrir una nueva terminal. Cuando el repositorio esté listo, copiar solamente los archivos del módulo A.
-
-Si se trabaja en Git y la rama todavía no existe:
+Para comprobar que estamos en la rama correcta y verificar la versión
+de Python, ejecutamos:
 
 ~~~powershell
 git status
-git switch main
-git pull
-git switch -c feature/astro
+py -3.11 --version
 ~~~
 
-Si existe, usar `git switch feature/astro`. No cambiar de rama con cambios pendientes sin guardarlos primero.
+## 3. Entorno virtual y librerías
 
-## 3. Entorno virtual y dependencias
-
-Crear `.venv` si todavía no existe:
+Creamos un entorno virtual para mantener las dependencias del proyecto
+separadas de las demás instalaciones de Python:
 
 ~~~powershell
 py -3.11 -m venv .venv
 ~~~
 
-No es necesario activar PowerShell. Usar el ejecutable del entorno virtual:
+Instalamos las librerías necesarias para el motor astronómico:
 
 ~~~powershell
-.\.venv\Scripts\python.exe --version
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install "astropy>=6,<8" pytest tzdata
-.\.venv\Scripts\python.exe -m pip install --upgrade astropy-iers-data
-.\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\python.exe -c "import astropy,pytest; print(astropy.__version__)"
+.\.venv\Scripts\python.exe -m pip install astropy==7.2.4 astropy-iers-data pytest tzdata
 ~~~
 
-Si el equipo ya tiene un requirements.txt definitivo, instalarlo y no sustituirlo desde esta rama. Coordinar las versiones con el integrante E. `tzdata` permite usar zonas IANA también en Windows. `astropy-iers-data` contiene tablas de orientación terrestre. Mantener este paquete reciente.
+Cada librería cumple una función específica:
 
-## 4. Copiar los archivos
+| Librería | Función |
+|---|---|
+| Astropy | Transformaciones de coordenadas y cálculos astronómicos. |
+| Astropy IERS Data | Datos de orientación y rotación terrestre. |
+| pytest | Ejecución de pruebas automatizadas. |
+| tzdata | Manejo de zonas horarias, especialmente en Windows. |
 
-Descomprimir el ZIP en una carpeta temporal y copiar `astro.py`, `demo_astro.py`, `tests/test_astro.py`, `docs/casos_motor_A.csv` y este README a la raíz del proyecto respetando las carpetas. No reemplazar archivos de otro integrante; si existen archivos del mismo nombre, revisar su contenido y coordinar la actualización.
+Para comprobar que las dependencias se instalaron correctamente:
 
-Estructura mínima:
+~~~powershell
+.\.venv\Scripts\python.exe -m pip check
+~~~
+
+En Visual Studio Code seleccionamos el intérprete del entorno virtual
+mediante `Ctrl + Shift + P`, buscamos `Python: Select Interpreter`
+y elegimos `.venv\Scripts\python.exe`.
+
+El archivo definitivo `requirements.txt` se generará durante la
+integración de todos los módulos.
+
+## 4. Estructura del módulo
+
+Los archivos correspondientes a esta parte se organizan de la
+siguiente manera:
 
 ~~~
 stellaris/
-  .venv/
-  astro.py
-  demo_astro.py
-  tests/
-    test_astro.py
-  docs/
-    casos_motor_A.csv
-  README_Parte_A.md
+├── .venv/
+├── astro.py
+├── demo_astro.py
+├── README_Parte_A.md
+├── tests/
+│   └── test_astro.py
+└── docs/
+    └── casos_motor_A.csv
 ~~~
 
-Dentro de VS Code, Ctrl+Shift+P → Python: Select Interpreter → elegir `.venv\Scripts\python.exe`.
+## 5. Ejecución y casos de estudio
 
-## 5. Ejecutar y comprobar
+Para ejecutar una demostración del motor:
 
 ~~~powershell
 .\.venv\Scripts\python.exe demo_astro.py
-.\.venv\Scripts\python.exe -m pytest tests/test_astro.py -q
 ~~~
 
-La demostración utiliza latitud aproximada -1.67°, longitud -78.65° y altura 2750 m en Riobamba, un objetivo ICRS con RA=56.75° y Dec=24.12°, zona America/Guayaquil. El límite horario máximo es ±4 h; la altitud máxima, 85°.
+Como caso de estudio se seleccionó una dirección aproximada al centro
+del cúmulo estelar de las Pléyades (M45), tomando Riobamba, Ecuador,
+como ubicación del observador.
 
-| Fecha y hora local | Altitud mínima | Altitud calculada | Azimut | H | Estado |
+### Parámetros iniciales
+
+| Parámetro | Valor |
+|---|---:|
+| Latitud | -1.67° |
+| Longitud | -78.65° |
+| Altura del observador | 2750 m |
+| Ascensión recta | 56.75° |
+| Declinación | 24.12° |
+| Zona horaria | America/Guayaquil |
+| Altitud máxima instrumental | 85° |
+| Ángulo horario máximo | ±4 h |
+
+Se consideraron diferentes horas de observación y restricciones
+instrumentales para comprobar el comportamiento del simulador.
+
+### Resultados
+
+| Fecha y hora local | Altitud mínima | Altitud | Azimut | H | Estado |
 |---|---:|---:|---:|---:|---|
 | 27/11/2026 21:00 | 10° | 44.300° | 53.017° | -2.5877 h | Permitido |
-| 27/11/2026 14:00 | 10° | -48.632° | 54.017° | -9.6068 h | Bloqueado: horizonte y H |
-| 28/11/2026 04:00 | 10° | 20.609° | 296.692° | +4.4315 h | Bloqueado: H |
-| 27/11/2026 21:00 | 50° | 44.300° | 53.017° | -2.5877 h | Bloqueado: límite instrumental |
+| 27/11/2026 14:00 | 10° | -48.632° | 54.017° | -9.6068 h | Bloqueado por horizonte y H |
+| 28/11/2026 04:00 | 10° | 20.609° | 296.692° | +4.4315 h | Bloqueado por H |
+| 27/11/2026 21:00 | 50° | 44.300° | 53.017° | -2.5877 h | Bloqueado por límite instrumental |
 
-Son cálculos realizados con Astropy, no mediciones de un telescopio. Pueden variar ligeramente con versiones de las tablas IERS. Los nombres de los casos son etiquetas; la verificación independiente con Stellarium corresponde a la fase de validación.
+Estos resultados corresponden a cálculos realizados con Astropy,
+no a mediciones experimentales de un telescopio.
 
-Para regenerar el CSV de referencia (actualiza el archivo):
+El tercer caso permite comprobar que un objeto puede encontrarse
+sobre el horizonte y, aun así, quedar fuera del rango operativo
+debido a su ángulo horario.
+
+Los resultados pueden exportarse a un archivo CSV mediante:
 
 ~~~powershell
 .\.venv\Scripts\python.exe demo_astro.py --guardar
 ~~~
 
-## 6. Probar otros objetivos en el intérprete de Python
+## 6. Evaluación de otros objetivos
 
-En PowerShell abrir Python:
+El motor permite modificar la ubicación del observador, las coordenadas
+celestes y el momento de observación.
 
-~~~powershell
-.\.venv\Scripts\python.exe
-~~~
-
-En el prompt `>>>` de Python, ejecutar:
+Por ejemplo:
 
 ~~~python
 from datetime import date, time
 from astro import calculate, local_to_utc, validate
 
-utc = local_to_utc(date(2026, 11, 27), time(21, 0), "America/Guayaquil")
-result = calculate(-1.67, -78.65, 2750, utc, 56.75, 24.12)
+utc = local_to_utc(
+    date(2026, 11, 27),
+    time(21, 0),
+    "America/Guayaquil"
+)
+
+result = calculate(
+    -1.67, -78.65, 2750,
+    utc, 56.75, 24.12
+)
+
 print(utc)
 print(result)
 print(validate(result, 10, 85))
-exit()
 ~~~
 
-La lista vacía `[]` significa que el objetivo está permitido. Prueba ahora otras horas o un límite inferior de 50°. Los estados cambian, pero las coordenadas ICRS de un objetivo fijo permanecen iguales.
+La función `calculate()` devuelve la posición calculada del objeto,
+mientras que `validate()` comprueba las restricciones de observación.
 
-## 7. Explicación científica
+Si la lista de errores está vacía (`[]`), el apuntamiento está permitido.
+En caso contrario, se muestran los motivos por los que fue bloqueado.
 
-- **Entrada:** latitud, longitud (este positiva), altura del observador, momento UTC, ascensión recta y declinación ICRS expresadas en grados.
-- **Tiempo:** `local_to_utc` transforma la zona horaria y controla horas ambiguas o inexistentes.
-- **AltAz:** transforma las coordenadas al plano horizontal local. Altitud positiva = sobre el horizonte; azimut 0° norte, 90° este, 180° sur, 270° oeste. Se supone presión cero, sin refracción.
-- **HADec:** calcula el ángulo horario topocéntrico en horas, negativo hacia el este y positivo hacia el oeste. LST se presenta como tiempo sidéreo local aparente. La RA ICRS del catálogo no debe restarse directamente de LST aparente para un cálculo preciso: deben ser de marcos coherentes.
-- **Geometría ideal:** H = LST - RA aparente (formulación ideal coherente de equinoccio). 1 h = 15°. sin(h) = sin(phi) sin(delta) + cos(phi) cos(delta) cos(H). `ideal_altaz` utiliza esta relación y atan2 para comprobar los casos ideales. En el cenit y nadir el azimut no está definido.
-- **Límite horario:** |H| <= 4 h, es decir 60° medidos en coordenadas horarias. El ángulo se reduce al intervalo [-12,12). Los límites se comprueban sin redondear. |H|=4 h se permite si las otras restricciones se cumplen.
-- **Límites de altura:** se distingue horizonte (0°), mínimo instrumental configurable y máximo instrumental configurable. Son restricciones idealizadas; no simulan obstáculos, cables ni colisiones reales.
-- **Supuestos:** objeto fijo, sin movimiento propio o paralaje estelar, horizonte geométrico plano, sin refracción. Altura de observador usada como aproximación de altura elipsoidal. No modela oscuridad, clima, Sol, obstrucciones ni límites físicos reales. Las advertencias IERS importan para fechas alejadas; no se garantiza precisión para cualquier época.
+## 7. Fundamento físico
 
-## 8. Contrato con C, D y E
+### Sistemas de coordenadas
 
-No cambiar los nombres de funciones ni de columnas:
+Para determinar la posición de un objeto astronómico respecto al
+observador, se transforman sus coordenadas ecuatoriales a coordenadas
+horizontales.
+
+Las coordenadas ecuatoriales están dadas por la ascensión recta (RA)
+y la declinación (Dec). Las coordenadas horizontales corresponden
+a la altitud y al azimut.
+
+La altitud indica la separación angular respecto al horizonte,
+mientras que el azimut determina la dirección horizontal, medida
+desde el norte hacia el este.
+
+### Ángulo horario
+
+El ángulo horario describe la posición del objeto respecto al
+meridiano local.
+
+En un sistema de referencia coherente se expresa como:
+
+$$H = LST - \alpha$$
+
+Donde `LST` es el tiempo sidéreo local aparente y $\alpha$ es la
+ascensión recta aparente del objeto.
+
+Un ángulo horario negativo indica que el objeto se encuentra al este
+del meridiano, mientras que un valor positivo indica que se encuentra
+al oeste.
+
+En el simulador se utiliza el marco `HADec` de Astropy para evitar
+inconsistencias entre los sistemas de referencia astronómicos.
+
+### Transformación de coordenadas
+
+La relación entre la altitud, la latitud, la declinación y el ángulo
+horario está dada por:
+
+$$
+\sin h =
+\sin\varphi\sin\delta +
+\cos\varphi\cos\delta\cos H
+$$
+
+Donde:
+
+- $h$: altitud angular del objeto.
+- $\varphi$: latitud del observador.
+- $\delta$: declinación.
+- $H$: ángulo horario.
+
+La función `ideal_altaz()` permite comprobar esta relación mediante
+casos analíticos de geometría esférica.
+
+### Restricciones de observación
+
+El módulo considera tres condiciones principales:
+
+- El objetivo debe encontrarse sobre el horizonte o en él.
+- Su altitud debe estar dentro de los límites instrumentales.
+- El valor absoluto del ángulo horario no debe superar las cuatro horas.
+
+$$|H| \leq 4\,h$$
+
+Este límite equivale a 60° y corresponde a la restricción definida
+para el reto.
+
+Las validaciones se realizan sin redondear los valores calculados.
+
+### Consideraciones del modelo
+
+Para esta primera versión se considera un objeto celeste fijo,
+sin movimiento propio ni paralaje estelar. Además, se utiliza
+un horizonte geométrico plano y se desprecia la refracción atmosférica.
+
+Las restricciones instrumentales son idealizadas, por lo que no
+representan obstáculos físicos, colisiones, cables ni características
+mecánicas de un telescopio específico.
+
+## 8. Integración con los demás módulos
+
+Para mantener la compatibilidad con las otras partes del proyecto,
+se establecieron las siguientes funciones:
 
 ~~~python
 calculate(lat, lon, height_m, utc, ra_deg, dec_deg)
-# -> {"alt_deg": float, "az_deg": float, "ha_h": float, "lst_h": float}
-
-validate(result, min_alt, max_alt, max_ha=4)
-# -> lista de mensajes; lista vacía = permitido
-
-local_to_utc(day, clock, zone_name)
-# -> datetime con zona UTC (opcional para la interfaz)
 ~~~
 
-Entradas inválidas generan ValueError. D debe capturar esas excepciones, mostrar un mensaje y no habilitar movimiento. C recibe alt_deg y az_deg, pero solo ejecuta su trayectoria después de la validación del objetivo y de su propio check_path. E utilizará `docs/casos_motor_A.csv` para reproducir los casos y compararlos con Stellarium, con igual instante, ubicación, dirección ICRS y modelo sin refracción. Evitar pretender que una fuente puntual del catálogo coincide exactamente con el centro aproximado de M45.
+Devuelve un diccionario con:
 
-## 9. Guardar avances en Git
+| Variable | Descripción | Unidad |
+|---|---|---|
+| `alt_deg` | Altitud angular | grados |
+| `az_deg` | Azimut | grados |
+| `ha_h` | Ángulo horario | horas |
+| `lst_h` | Tiempo sidéreo local aparente | horas |
 
-Cuando las pruebas de tu computadora pasen:
+~~~python
+validate(result, min_alt, max_alt, max_ha=4)
+~~~
+
+Devuelve una lista con los motivos por los que el apuntamiento
+no está permitido.
+
+~~~python
+local_to_utc(day, clock, zone_name)
+~~~
+
+Convierte la fecha y hora local del observador a UTC.
+
+Los resultados del motor astronómico serán utilizados por el módulo
+de trayectoria y visualización, así como por la interfaz gráfica
+para generar las alertas correspondientes.
+
+Las entradas inválidas generan una excepción `ValueError`, que
+deberá ser gestionada por la interfaz.
+
+## 9. Pruebas y validación
+
+Para ejecutar las pruebas automatizadas:
 
 ~~~powershell
-git status
-git add astro.py demo_astro.py tests/test_astro.py docs/casos_motor_A.csv README_Parte_A.md
-git commit -m "Implementa y prueba el motor astronomico"
-git push -u origin feature/astro
+.\.venv\Scripts\python.exe -m pytest tests/test_astro.py -q
 ~~~
 
-Abrir un pull request hacia main para revisión de E. No incluir .venv, __pycache__, .pytest_cache ni credenciales.
+Se evaluaron 39 casos relacionados con:
 
-## 10. Validación efectuada y fuentes
+- Conversión de zonas horarias.
+- Transformaciones de coordenadas.
+- Geometría esférica.
+- Normalización de la ascensión recta.
+- Restricciones instrumentales.
+- Ángulo horario.
+- Entradas inválidas.
+- Casos de observación permitidos y bloqueados.
 
-Se ejecutaron **39 pruebas**, todas exitosas, en Python 3.12 con Astropy 7.2.4 y las tablas IERS disponibles el 23/11/2026. Se validaron conversión de zona horaria, casos geométricos, normalización RA, restricciones y resultados de demostración. No se ejecutó Windows ni una comparación independiente en Stellarium aquí; esos pasos deben realizarse durante el hackathon.
+Las 39 pruebas fueron superadas correctamente.
 
-- [Documentación oficial de HADec](https://docs.astropy.org/en/stable/api/astropy.coordinates.HADec.html)
-- [Documentación oficial de AltAz](https://docs.astropy.org/en/stable/api/astropy.coordinates.AltAz.html)
-- [Astropy IERS: trabajo offline](https://docs.astropy.org/en/stable/utils/iers.html)
-- [Astropy Time](https://docs.astropy.org/en/stable/api/astropy.time.Time.html)
+La ejecución se verificó en Windows utilizando Python 3.11.9
+y Astropy 7.2.4, obteniendo:
 
-Código pensado para integrarse en el repositorio de código abierto del equipo según la licencia y las reglas acordadas.
+~~~
+39 passed in 1.41s
+~~~
+
+Como parte de la validación científica del proyecto, los resultados
+deberán compararse también con Stellarium utilizando las mismas
+coordenadas, ubicación y fecha de observación.
+
+## 10. Referencias
+
+- [Astropy: HADec](https://docs.astropy.org/en/stable/api/astropy.coordinates.HADec.html)
+- [Astropy: AltAz](https://docs.astropy.org/en/stable/api/astropy.coordinates.AltAz.html)
+- [Astropy: IERS Data Access](https://docs.astropy.org/en/stable/utils/iers.html)
+- [Astropy: Time](https://docs.astropy.org/en/stable/api/astropy.time.Time.html)
+
+---
+
+STELLARIS | Hackathon Latinoamericano de Datos Abiertos — CoAfina 2026

@@ -10,6 +10,20 @@ from audio import warning_wav
 from telescope import parse_ra, parse_dec, format_ra, format_dec, calculate_optics
 from mount import validate_mount, equatorial_trajectory, check_equatorial_path, sidereal_tracking
 
+try:
+    from streamlit_folium import st_folium
+    from map_picker import (
+        build_base_map,
+        build_marker_group,
+        clamp_lat,
+        lookup_elevation,
+        lookup_timezone,
+        normalize_lon,
+    )
+    MAP_PICKER_AVAILABLE = True
+except ImportError:
+    MAP_PICKER_AVAILABLE = False
+
 st.set_page_config(
     page_title="STELLARIS · Observatorio virtual",
     page_icon="🔭",
@@ -155,22 +169,133 @@ def load_gaia_field(catalog_mod, cfg: dict):
     )
 
 
+OBS_DEFAULTS = {
+    "obs_lat": -1.67,
+    "obs_lon": -78.65,
+    "obs_height_m": 2750.0,
+    "obs_zone": "America/Guayaquil",
+}
+for _k, _v in OBS_DEFAULTS.items():
+    st.session_state.setdefault(_k, _v)
+
+if "pending_obs" in st.session_state:
+    _pending = st.session_state.pop("pending_obs")
+    st.session_state["obs_lat"] = _pending["lat"]
+    st.session_state["obs_lon"] = _pending["lon"]
+    if _pending.get("height_m") is not None:
+        st.session_state["obs_height_m"] = _pending["height_m"]
+    if _pending.get("zone"):
+        st.session_state["obs_zone"] = _pending["zone"]
+    st.toast("Ubicación del observatorio actualizada. Pulsa Calcular para aplicar.", icon="📍")
+
+
+@st.dialog("Seleccionar observatorio en el mapa", width="large")
+def open_map_picker() -> None:
+    st.caption(
+    "Haz clic en cualquier punto del mapa para elegir el observatorio. "
+    "Puedes alternar entre mapa estándar, satélite y topográfico con el botón de capas (arriba a la derecha)."
+    )
+
+    nonce = st.session_state.get("map_dialog_nonce", 0)
+    map_key = f"observatory_map_{nonce}"
+    init_lat, init_lon = st.session_state.get(
+        "map_init_pos",
+        (st.session_state["obs_lat"], st.session_state["obs_lon"]),
+    )
+
+    prev_state = st.session_state.get(map_key)
+    clicked = prev_state.get("last_clicked") if isinstance(prev_state, dict) else None
+
+    if clicked:
+        sel_lat = clamp_lat(clicked["lat"])
+        sel_lon = normalize_lon(clicked["lng"])
+    else:
+        sel_lat, sel_lon = init_lat, init_lon
+
+    base_map = build_base_map(init_lat, init_lon, zoom_start=5)
+    marker_group = build_marker_group(sel_lat, sel_lon)
+
+    map_data = st_folium(
+        base_map,
+        feature_group_to_add=marker_group,
+        height=420,
+        use_container_width=True,
+        returned_objects=["last_clicked"],
+        key=map_key,
+    )
+
+    if isinstance(map_data, dict) and map_data.get("last_clicked"):
+        clicked = map_data["last_clicked"]
+        sel_lat = clamp_lat(clicked["lat"])
+        sel_lon = normalize_lon(clicked["lng"])
+
+    elev_fallback = False
+    if clicked:
+        sel_zone = lookup_timezone(sel_lat, sel_lon) or st.session_state["obs_zone"]
+        with st.spinner("Consultando elevación del terreno..."):
+            fetched_elev = lookup_elevation(sel_lat, sel_lon)
+        if fetched_elev is None:
+            sel_height = st.session_state["obs_height_m"]
+            elev_fallback = True
+        else:
+            sel_height = fetched_elev
+    else:
+        sel_zone = st.session_state["obs_zone"]
+        sel_height = st.session_state["obs_height_m"]
+
+    m1, m2, m3, m4 = st.columns([1, 1, 0.9, 1.8])
+    m1.metric("Latitud", f"{sel_lat:.4f}°", border=True)
+    m2.metric("Longitud", f"{sel_lon:.4f}°", border=True)
+    m3.metric("Altitud", f"{sel_height:.0f} m", border=True)
+    m4.metric("Zona IANA", sel_zone, border=True)
+
+    if elev_fallback:
+        st.caption(
+            "No se pudo consultar la elevación en línea; se conservará la altitud actual "
+            "(puedes ajustarla manualmente en el panel lateral)."
+        )
+
+    b1, b2 = st.columns(2)
+    if b1.button("Aplicar ubicación", type="primary", width="stretch"):
+        st.session_state["pending_obs"] = {
+            "lat": round(sel_lat, 4),
+            "lon": round(sel_lon, 4),
+            "height_m": float(sel_height),
+            "zone": sel_zone,
+        }
+        st.rerun()
+    if b2.button("Cancelar", width="stretch"):
+        st.rerun()
+
 st.sidebar.markdown("## Plan de observación")
 st.sidebar.caption("Configura los parámetros y pulsa Calcular para comenzar.")
 
+if MAP_PICKER_AVAILABLE:
+    if st.sidebar.button("🗺️ Elegir observatorio en el mapa", width="stretch"):
+        st.session_state["map_dialog_nonce"] = st.session_state.get("map_dialog_nonce", 0) + 1
+        st.session_state["map_init_pos"] = (
+            st.session_state["obs_lat"],
+            st.session_state["obs_lon"],
+        )
+        open_map_picker()
+
 with st.sidebar.form("setup"):
     with st.expander("01 · Observatorio", expanded=True):
-        lat = st.number_input("Latitud (°)", min_value=-90.0, max_value=90.0, value=-1.67, step=0.01, format="%.4f",
+        lat = st.number_input("Latitud (°)", min_value=-90.0, max_value=90.0, step=0.01, format="%.4f",
+                              key="obs_lat",
                               help="Latitud del observador. Norte positivo y sur negativo.")
-        lon = st.number_input("Longitud (°)", min_value=-180.0, max_value=180.0, value=-78.65, step=0.01, format="%.4f",
+        lon = st.number_input("Longitud (°)", min_value=-180.0, max_value=180.0, step=0.01, format="%.4f",
+                              key="obs_lon",
                               help="Longitud geográfica. Este positivo y oeste negativo.")
-        height_m = st.number_input("Altitud (m)", min_value=-500.0, max_value=9000.0, value=2750.0, step=10.0,
+        height_m = st.number_input("Altitud (m)", min_value=-500.0, max_value=9000.0, step=10.0,
+                                   key="obs_height_m",
                                    help="Altura del lugar de observación en metros.")
 
     with st.expander("02 · Fecha y hora local", expanded=True):
         day = st.date_input("Fecha", value=date(2026, 11, 27))
         hour = st.time_input("Hora local", value=time(21, 0))
-        zone = st.text_input("Zona horaria (IANA)", value="America/Guayaquil",
+        zone = st.text_input("Zona horaria (IANA)",
+                             key="obs_zone",
                              help="Ejemplo: America/Guayaquil. La fecha y hora se convertirán a UTC.")
 
     with st.expander("03 · Objetivo celeste (ICRS)", expanded=True):

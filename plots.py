@@ -146,7 +146,7 @@ def sky_path(
             )
 
     fig.update_layout(
-        title="Mapa polar de apuntamiento (montura altazimutal idealizada)",
+        title="Trayectoria ecuatorial proyectada sobre el cielo local",
         template="plotly_dark",
         polar=dict(
             bgcolor=_CIELO,

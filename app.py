@@ -7,12 +7,120 @@ import streamlit as st
 
 from audio import warning_wav
 
-st.set_page_config(page_title="STELLARIS", layout="wide")
-st.title("STELLARIS | Simulador de observación")
-st.caption(
-    "Simulación formativa de apuntamiento y seguimiento para una montura "
-    "altazimutal idealizada (sin conexión a hardware físico)."
+st.set_page_config(
+    page_title="STELLARIS · Observatorio virtual",
+    page_icon="🔭",
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
+
+st.html("""
+<style>
+.stellaris-hero {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1.6rem 2rem 1.75rem;
+    margin: 0 0 1.35rem;
+    border: 1px solid #30425E;
+    border-radius: 22px;
+    background: radial-gradient(ellipse at 94% 18%, #22345B 0%, transparent 55%),
+                linear-gradient(145deg, #141E35 0%, #0B1425 64%, #10192C 100%);
+}
+.stellaris-hero-copy { position: relative; z-index: 1; max-width: 760px; }
+.stellaris-eyebrow {
+    font-size: 0.73rem;
+    font-weight: 650;
+    letter-spacing: 0.19em;
+    color: #B7A6F6;
+    margin-bottom: 0.45rem;
+}
+.stellaris-hero h1 {
+    color: #F2F5FF;
+    font-size: clamp(2rem, 4.2vw, 3.45rem);
+    font-weight: 750;
+    line-height: 1.08;
+    letter-spacing: -0.045em;
+    margin: 0 0 0.65rem;
+    padding: 0;
+}
+.stellaris-hero h1 span { color: #B7A6F6; }
+.stellaris-subtitle {
+    color: #D5DFF4;
+    font-size: 1.04rem;
+    line-height: 1.5;
+    margin: 0 0 1.05rem;
+}
+.stellaris-chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.stellaris-chip {
+    display: inline-block;
+    color: #DCE5FA;
+    background: rgba(163,181,233,0.07);
+    border: 1px solid #35496B;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.75rem;
+    border-radius: 99px;
+}
+.stellaris-orbit {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: clamp(92px, 14vw, 170px);
+    aspect-ratio: 1;
+    margin: 0.25rem 0.35rem;
+    color: #EAF0FF;
+    border: 1px solid #4B648A;
+    border-radius: 50%;
+    box-shadow: 0 0 36px rgba(140,159,229,0.12), inset 0 0 20px rgba(124,152,214,0.08);
+}
+.stellaris-orbit::before {
+    position: absolute;
+    content: "";
+    inset: 15%;
+    border: 1px solid #536991;
+    border-radius: 50%;
+}
+.stellaris-orbit::after {
+    position: absolute;
+    content: "";
+    inset: 27%;
+    border: 1px solid #6D7DA4;
+    border-radius: 50%;
+}
+.stellaris-orbit-core {
+    position: relative;
+    z-index: 1;
+    font-size: clamp(2rem, 4.2vw, 3.55rem);
+    line-height: 1;
+    color: #E1DCFF;
+    text-shadow: 0 0 18px #9FAAF4;
+}
+@media (max-width: 650px) {
+    .stellaris-hero { padding: 1.2rem 1.1rem; gap: 0.5rem; }
+    .stellaris-orbit { display: none; }
+    .stellaris-subtitle { font-size: 0.94rem; }
+}
+</style>
+<div class="stellaris-hero">
+    <div class="stellaris-hero-copy">
+        <div class="stellaris-eyebrow">OBSERVATORIO VIRTUAL · COAFINA 2026 / RETO 11</div>
+        <h1>STELLARIS<span>.</span></h1>
+        <p class="stellaris-subtitle">Planifica el cielo antes de apuntar. Explora, valida y simula tu próximo campo de observación.</p>
+        <div class="stellaris-chips">
+            <span class="stellaris-chip">Simulación formativa</span>
+            <span class="stellaris-chip">Montura altazimutal idealizada</span>
+            <span class="stellaris-chip">Sin conexión a hardware</span>
+        </div>
+    </div>
+    <div class="stellaris-orbit" aria-hidden="true">
+        <span class="stellaris-orbit-core">✦</span>
+    </div>
+</div>
+""")
 
 MODULES = {
     "astro": importlib.util.find_spec("astro") is not None,
@@ -44,34 +152,48 @@ def load_gaia_field(catalog_mod, cfg: dict):
     )
 
 
+st.sidebar.markdown("## Plan de observación")
+st.sidebar.caption("Configura los parámetros y pulsa Calcular para comenzar.")
+
 with st.sidebar.form("setup"):
-    st.subheader("Observatorio")
-    lat = st.number_input("Latitud (°)", min_value=-90.0, max_value=90.0, value=-1.67, step=0.01, format="%.4f")
-    lon = st.number_input("Longitud (°)", min_value=-180.0, max_value=180.0, value=-78.65, step=0.01, format="%.4f")
-    height_m = st.number_input("Altitud (m)", min_value=-500.0, max_value=9000.0, value=2750.0, step=10.0)
+    with st.expander("01 · Observatorio", expanded=True):
+        lat = st.number_input("Latitud (°)", min_value=-90.0, max_value=90.0, value=-1.67, step=0.01, format="%.4f",
+                              help="Latitud del observador. Norte positivo y sur negativo.")
+        lon = st.number_input("Longitud (°)", min_value=-180.0, max_value=180.0, value=-78.65, step=0.01, format="%.4f",
+                              help="Longitud geográfica. Este positivo y oeste negativo.")
+        height_m = st.number_input("Altitud (m)", min_value=-500.0, max_value=9000.0, value=2750.0, step=10.0,
+                                   help="Altura del lugar de observación en metros.")
 
-    st.subheader("Fecha y hora local")
-    day = st.date_input("Fecha", value=date(2026, 11, 27))
-    hour = st.time_input("Hora local", value=time(21, 0))
-    zone = st.text_input("Zona horaria (IANA)", value="America/Guayaquil")
+    with st.expander("02 · Fecha y hora local", expanded=True):
+        day = st.date_input("Fecha", value=date(2026, 11, 27))
+        hour = st.time_input("Hora local", value=time(21, 0))
+        zone = st.text_input("Zona horaria (IANA)", value="America/Guayaquil",
+                             help="Ejemplo: America/Guayaquil. La fecha y hora se convertirán a UTC.")
 
-    st.subheader("Objetivo (ICRS)")
-    ra_deg = st.number_input("RA (°)", min_value=0.0, max_value=360.0, value=56.75, step=0.1, format="%.4f")
-    dec_deg = st.number_input("Dec (°)", min_value=-90.0, max_value=90.0, value=24.12, step=0.1, format="%.4f")
+    with st.expander("03 · Objetivo celeste (ICRS)", expanded=True):
+        ra_deg = st.number_input("RA (°)", min_value=0.0, max_value=360.0, value=56.75, step=0.1, format="%.4f",
+                                 help="Ascensión recta en grados: posición del objeto en el mapa celeste.")
+        dec_deg = st.number_input("Dec (°)", min_value=-90.0, max_value=90.0, value=24.12, step=0.1, format="%.4f",
+                                  help="Declinación en grados: posición al norte o al sur del ecuador celeste.")
+        st.caption("Valores iniciales: dirección aproximada al centro de las Pléyades (M45).")
 
-    st.subheader("Posición de reposo y límites")
-    park_alt = st.number_input("Altitud de reposo (°)", min_value=0.0, max_value=90.0, value=30.0, step=1.0)
-    park_az = st.number_input("Azimut de reposo (°)", min_value=0.0, max_value=360.0, value=0.0, step=1.0)
-    min_alt = st.number_input("Altitud mínima (°)", min_value=0.0, max_value=89.0, value=10.0, step=1.0)
-    max_alt = st.number_input("Altitud máxima (°)", min_value=1.0, max_value=90.0, value=85.0, step=1.0)
+    with st.expander("04 · Reposo y límites", expanded=False):
+        park_alt = st.number_input("Altitud de reposo (°)", min_value=0.0, max_value=90.0, value=30.0, step=1.0)
+        park_az = st.number_input("Azimut de reposo (°)", min_value=0.0, max_value=360.0, value=0.0, step=1.0)
+        min_alt = st.number_input("Altitud mínima (°)", min_value=0.0, max_value=89.0, value=10.0, step=1.0)
+        max_alt = st.number_input("Altitud máxima (°)", min_value=1.0, max_value=90.0, value=85.0, step=1.0)
+        st.caption("Límite del ángulo horario del reto: ±4 h (±60°).")
 
-    st.subheader("Campo Gaia")
-    radius_deg = st.number_input("Radio del campo (°)", min_value=0.05, max_value=2.0, value=1.0, step=0.05)
-    mag_limit = st.number_input("Magnitud límite (G)", min_value=1.0, max_value=21.0, value=15.0, step=0.5)
+    with st.expander("05 · Campo Gaia", expanded=False):
+        radius_deg = st.number_input("Radio del campo (°)", min_value=0.05, max_value=2.0, value=1.0, step=0.05,
+                                     help="Radio angular del campo circular. El diámetro es el doble del radio.")
+        mag_limit = st.number_input("Magnitud límite (G)", min_value=1.0, max_value=21.0, value=15.0, step=0.5,
+                                    help="Número G máximo de las fuentes que se consultarán. Valores G menores corresponden a fuentes más brillantes.")
 
-    submitted = st.form_submit_button("Calcular", use_container_width=True)
+    submitted = st.form_submit_button("Calcular", type="primary", width="stretch")
 
-sound_enabled = st.sidebar.checkbox("Activar aviso sonoro en bloqueos", value=True)
+sound_enabled = st.sidebar.checkbox("Activar aviso sonoro en bloqueos", value=True,
+                                    help="Reproduce una alerta además del mensaje visual; puedes silenciarla.")
 
 with st.sidebar.expander("Estado de módulos", expanded=False):
     for mod_name, available in MODULES.items():
@@ -147,17 +269,34 @@ if submitted:
                 st.error(f"Error al ejecutar astro.py: {exc}")
                 trigger_warning_audio(autoplay=True)
 
-tab_estado, tab_tray, tab_campo, tab_seg, tab_ciencia = st.tabs(
-    ["Estado", "Trayectoria", "Campo Gaia", "Seguimiento", "Ciencia"]
-)
-
 cfg = st.session_state.get("config")
 result = st.session_state.get("result")
 astro_errors = st.session_state.get("astro_errors", [])
 
+if cfg is not None:
+    st.caption(
+        f"**Observación activa** · RA {cfg['ra_deg']:.4f}° · Dec {cfg['dec_deg']:.4f}° "
+        f"· {cfg['utc'].strftime('%d/%m/%Y %H:%M UTC')}"
+    )
+else:
+    st.caption("**Estación de observación** · Configura la sesión en el panel lateral.")
+
+tab_estado, tab_tray, tab_campo, tab_seg, tab_ciencia = st.tabs(
+    ["Estado", "Trayectoria", "Campo Gaia", "Seguimiento", "Ciencia"]
+)
+
 with tab_estado:
+    st.subheader("Estado de la observación")
+    st.caption("Determina la orientación del telescopio y comprueba las restricciones del reto.")
     if cfg is None:
-        st.info("Configura los parámetros en la barra lateral y pulsa **Calcular**.")
+        with st.container(border=True):
+            st.markdown("### Tu primera observación")
+            st.markdown(
+                "1. Define el observatorio y la hora local.\n"
+                "2. Selecciona las coordenadas y los límites del instrumento.\n"
+                "3. Pulsa **Calcular** y explora las demás pestañas."
+            )
+        st.info("Puedes comenzar con los valores de demostración de las Pléyades (M45).")
     else:
         st.caption(
             f"Instante UTC: **{cfg['utc'].strftime('%Y-%m-%d %H:%M:%S UTC')}** | "
@@ -169,16 +308,16 @@ with tab_estado:
                 "Configuración guardada, pero `astro.py` aún está pendiente de integración en `main`."
             )
             c1, c2, c3, c4 = st.columns(4)
-            c1.metric("RA", f"{cfg['ra_deg']:.2f}°")
-            c2.metric("Dec", f"{cfg['dec_deg']:.2f}°")
-            c3.metric("Alt. mínima", f"{cfg['min_alt']:.1f}°")
-            c4.metric("Alt. máxima", f"{cfg['max_alt']:.1f}°")
+            c1.metric("RA", f"{cfg['ra_deg']:.2f}°", border=True)
+            c2.metric("Dec", f"{cfg['dec_deg']:.2f}°", border=True)
+            c3.metric("Alt. mínima", f"{cfg['min_alt']:.1f}°", border=True)
+            c4.metric("Alt. máxima", f"{cfg['max_alt']:.1f}°", border=True)
         elif result is not None:
             c1, c2, c3, c4 = st.columns(4)
-            c1.metric("Altitud", f"{result['alt_deg']:.2f}°")
-            c2.metric("Azimut", f"{result['az_deg']:.2f}°")
-            c3.metric("Ángulo horario (H)", f"{result['ha_h']:+.2f} h")
-            c4.metric("LST", f"{result['lst_h']:.2f} h")
+            c1.metric("Altitud", f"{result['alt_deg']:.2f}°", border=True)
+            c2.metric("Azimut", f"{result['az_deg']:.2f}°", border=True)
+            c3.metric("Ángulo horario (H)", f"{result['ha_h']:+.2f} h", border=True)
+            c4.metric("LST", f"{result['lst_h']:.2f} h", border=True)
 
             if astro_errors:
                 st.error("APUNTAMIENTO BLOQUEADO: " + "; ".join(astro_errors))
@@ -189,6 +328,8 @@ with tab_estado:
                 )
 
 with tab_tray:
+    st.subheader("Trayectoria de apuntamiento")
+    st.caption("Visualiza el recorrido desde la posición de reposo hasta la dirección del objetivo.")
     missing = [m for m in ("astro", "motion", "plots") if not MODULES[m]]
     if cfg is None:
         st.info("Configura los parámetros en la barra lateral y pulsa **Calcular**.")
@@ -218,13 +359,12 @@ with tab_tray:
             st.error("TRAYECTORIA BLOQUEADA: " + "; ".join(path_errors))
             trigger_warning_audio(autoplay=submitted)
             fig = plots_mod.sky_path(path, cfg["min_alt"], cfg["max_alt"], allowed=False)
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch", theme=None)
         else:
             progreso = st.slider(
                 "Progreso del apuntamiento (%)",
                 min_value=0,
                 max_value=100,
-                value=st.session_state.get("slew_progress", 0),
                 step=1,
                 key="slew_progress",
             )
@@ -232,9 +372,9 @@ with tab_tray:
             punto = path.iloc[idx]
 
             c1, c2, c3 = st.columns(3)
-            c1.metric("Avance", f"{progreso} %")
-            c2.metric("Altitud actual", f"{punto['alt_deg']:.2f}°")
-            c3.metric("Azimut actual", f"{punto['az_deg']:.2f}°")
+            c1.metric("Avance", f"{progreso} %", border=True)
+            c2.metric("Altitud actual", f"{punto['alt_deg']:.2f}°", border=True)
+            c3.metric("Azimut actual", f"{punto['az_deg']:.2f}°", border=True)
 
             fig = plots_mod.sky_path(
                 path,
@@ -243,9 +383,11 @@ with tab_tray:
                 allowed=True,
                 current_idx=idx,
             )
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch", theme=None)
 
 with tab_campo:
+    st.subheader("Explorador del cielo · Gaia DR3")
+    st.caption("Visualiza las fuentes del catálogo dentro del campo angular seleccionado.")
     missing = [m for m in ("catalog", "plots") if not MODULES[m]]
     if cfg is None:
         st.info("Configura los parámetros en la barra lateral y pulsa **Calcular**.")
@@ -259,7 +401,7 @@ with tab_campo:
         catalog_mod = load_module("catalog")
         plots_mod = load_module("plots")
 
-        if st.button("Cargar campo Gaia DR3", use_container_width=False):
+        if st.button("Cargar campo Gaia DR3", type="primary", width="content"):
             with st.spinner("Consultando catálogo Gaia DR3..."):
                 try:
                     df_gaia, meta = load_gaia_field(catalog_mod, cfg)
@@ -276,6 +418,19 @@ with tab_campo:
         else:
             if isinstance(gaia_meta, dict) and gaia_meta:
                 st.caption(" | ".join(f"**{k}:** {v}" for k, v in gaia_meta.items()))
+            f1, f2, f3 = st.columns(3)
+            f1.metric("Fuentes cargadas", f"{len(gaia_df):,}", border=True)
+            f2.metric("Radio angular", f"{cfg['radius_deg']:g}°", border=True)
+            f3.metric("Magnitud límite G", f"{cfg['mag_limit']:g}", border=True)
+
+            vista = st.radio(
+                "Vista del campo estelar",
+                ["Científica", "Ocular"],
+                horizontal=True,
+                key="gaia_visual_mode",
+                help="La vista ocular oculta las escalas y la leyenda para observar el cielo. "
+                     "Ambas vistas conservan las mismas estrellas y sus coordenadas.",
+            )
             fig = plots_mod.star_field(
                 gaia_df,
                 cfg["ra_deg"],
@@ -283,14 +438,29 @@ with tab_campo:
                 cfg["radius_deg"],
                 mag_limit=cfg["mag_limit"],
             )
-            st.plotly_chart(fig, use_container_width=True)
+            if vista == "Ocular":
+                fig.update_xaxes(visible=False)
+                fig.update_yaxes(visible=False)
+                fig.update_layout(showlegend=False, margin=dict(l=20, r=20, t=80, b=25))
+                for tr in fig.data:
+                    if tr.type in ("scatter", "scattergl"):
+                        tr.marker.showscale = False
+
+            st.plotly_chart(fig, width="stretch", theme=None)
+            st.caption(
+                "Datos astronómicos: ESA/Gaia/DPAC (Gaia DR3). "
+                "El tamaño de los puntos y los halos codifica visualmente el brillo; "
+                "no representa el tamaño físico de las estrellas. BP − RP: color aproximado."
+            )
             with st.expander("Ver fuentes del campo (top 20 más brillantes)"):
                 if "phot_g_mean_mag" in gaia_df.columns:
-                    st.dataframe(gaia_df.sort_values("phot_g_mean_mag").head(20), use_container_width=True)
+                    st.dataframe(gaia_df.sort_values("phot_g_mean_mag").head(20), width="stretch", hide_index=True)
                 else:
-                    st.dataframe(gaia_df.head(20), use_container_width=True)
+                    st.dataframe(gaia_df.head(20), width="stretch", hide_index=True)
 
 with tab_seg:
+    st.subheader("Seguimiento temporal")
+    st.caption("Explora cómo cambia la posición del objetivo durante el intervalo de observación.")
     missing = [m for m in ("astro", "motion", "plots") if not MODULES[m]]
     if cfg is None:
         st.info("Configura los parámetros en la barra lateral y pulsa **Calcular**.")
@@ -308,7 +478,7 @@ with tab_seg:
         duration_min = col_dur.number_input("Duración (min)", min_value=15, max_value=480, value=120, step=15)
         step_min = col_step.number_input("Paso de muestreo (min)", min_value=1, max_value=30, value=5, step=1)
 
-        if st.button("Simular seguimiento"):
+        if st.button("Simular seguimiento", type="primary"):
             try:
                 track_df = motion_mod.track_target(
                     cfg["lat"],
@@ -332,6 +502,11 @@ with tab_seg:
             st.info("Pulsa **Simular seguimiento** para evaluar la evolución temporal del objetivo.")
         else:
             blocked = track_df.loc[~track_df["allowed"]]
+            s1, s2, s3 = st.columns(3)
+            s1.metric("Muestras evaluadas", str(len(track_df)), border=True)
+            s2.metric("Muestras permitidas", f"{len(track_df) - len(blocked)}/{len(track_df)}", border=True)
+            first_label = "Sin bloqueo" if blocked.empty else f"{int(blocked.iloc[0]['minute'])} min"
+            s3.metric("Primer bloqueo", first_label, border=True)
             if blocked.empty:
                 st.success("Seguimiento permitido durante toda la ventana seleccionada.")
             else:
@@ -341,9 +516,9 @@ with tab_seg:
                     f"({first_bad['time'].strftime('%H:%M UTC')}): {first_bad['reason']}"
                 )
             fig = plots_mod.tracking_plot(track_df, cfg["min_alt"], cfg["max_alt"])
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch", theme=None)
             with st.expander("Tabla de muestras de seguimiento"):
-                st.dataframe(track_df, use_container_width=True)
+                st.dataframe(track_df, width="stretch", hide_index=True)
 
 with tab_ciencia:
     st.subheader("Base astronómica y alcance de la simulación")
@@ -357,16 +532,18 @@ with tab_ciencia:
 
     st.markdown("#### 1. Tiempo y ángulo horario")
     st.markdown(
-        "La fecha y hora local se convierten a **UTC** usando la zona horaria IANA. A partir de la "
+        "La fecha y hora local se convierten a **UTC** usando la zona horaria IANA. A partir del instante y la "
         "longitud del observatorio se obtiene el **Tiempo Sidéreo Local (LST)** y el **ángulo horario** "
         "del objetivo:"
     )
     st.latex(r"H = \mathrm{LST} - \alpha")
     st.markdown(
-        r"El rango seguro de operación restringe el seguimiento a $|H| \le 4\text{ h}$ para evitar "
-        "posiciones alejadas del meridiano y simular límites operativos."
+        r"En esta expresión, $\alpha$ corresponde a la ascensión recta aparente en un marco coherente con el LST. "
+        r"El límite del reto es $|H| \le 4\text{ h}$: una restricción angular de 60° a cada lado del meridiano, "
+        "no una duración máxima de observación. Astropy realiza las transformaciones de referencia."
     )
 
+    st.divider()
     st.markdown("#### 2. Coordenadas horizontales y límites de seguridad")
     st.markdown(
         r"Las coordenadas ecuatoriales $(\alpha, \delta)$ en ICRS se transforman a coordenadas "
@@ -375,10 +552,11 @@ with tab_ciencia:
     )
     st.latex(r"h_{\min} \le \mathrm{Alt} \le h_{\max}")
     st.markdown(
-        "Esto evita apuntar demasiado cerca del horizonte (alta masa de aire y obstáculos) o "
-        "alrededor del cenit (zona ciega de una montura altazimutal)."
+        "Los límites son restricciones configurables de un modelo idealizado. No constituyen una garantía "
+        "de seguridad mecánica para un instrumento real ni incluyen obstáculos del observatorio."
     )
 
+    st.divider()
     st.markdown("#### 3. Trayectoria en cielo")
     st.markdown(
         r"El desplazamiento desde la posición de reposo $(\text{Alt}_0, \text{Az}_0)$ hasta el objetivo "
@@ -386,6 +564,7 @@ with tab_ciencia:
         r"manejando el cruce continuo por $0^\circ / 360^\circ$."
     )
 
+    st.divider()
     st.markdown("#### 4. Proyección gnomónica del campo estelar (Gaia DR3)")
     st.markdown(
         r"Las estrellas del catálogo alrededor de $(\alpha_0, \delta_0)$ se proyectan sobre el plano "
@@ -393,3 +572,15 @@ with tab_ciencia:
         r"cada punto refleja su magnitud aparente $G$ y el tono asignado a partir de $BP - RP$ es solo "
         "una **referencia aproximada de color** (no representa una temperatura efectiva exacta)."
     )
+
+    st.divider()
+    st.markdown("#### Fuentes y validación")
+    st.markdown(
+        "El motor utiliza [Astropy](https://docs.astropy.org/) y el campo estelar se basa "
+        "en datos de [Gaia DR3](https://gea.esac.esa.int/archive/), con crédito a ESA/Gaia/DPAC. "
+        "La comprobación frente a [Stellarium](https://stellarium.org/) debe realizarse "
+        "usando la misma ubicación, tiempo y sistema de referencia."
+    )
+
+st.divider()
+st.caption("STELLARIS · CoAfina 2026 · Simulación educativa de observaciones astronómicas.")

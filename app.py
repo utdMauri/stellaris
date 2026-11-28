@@ -887,7 +887,12 @@ with tab_seg:
                     f"Primer bloqueo a los **{int(first_bad['minute'])} min** "
                     f"({first_bad['time'].strftime('%H:%M UTC')}): {first_bad['reason']}"
                 )
-            fig = plots_mod.tracking_plot(track_df, cfg["min_alt"], cfg["max_alt"])
+            fig = plots_mod.tracking_plot(
+                track_df,
+                cfg["min_alt"],
+                cfg["max_alt"],
+                max_ha=cfg["max_ha"]
+            )
             st.plotly_chart(fig, width="stretch", theme=None)
             with st.expander("Tabla de muestras de seguimiento"):
                 st.dataframe(track_df, width="stretch", hide_index=True)

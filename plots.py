@@ -309,7 +309,8 @@ def star_field(
         ),
         template="plotly_dark",
         showlegend=has_neutral,
-        legend=dict(orientation="h", yanchor="bottom", y=-0.22, xanchor="center", x=0.5),
+        legend=dict(orientation="h", yanchor="top", y=-0.24, xanchor="center", x=0.5),
+        margin=dict(l=60, r=40, t=65, b=110),
     )
     fig.update_xaxes(
         range=[pad, -pad],

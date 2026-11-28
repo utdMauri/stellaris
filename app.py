@@ -31,7 +31,7 @@ def load_module(name: str):
 
 def load_gaia_field(catalog_mod, cfg: dict):
     """Invoca la función de consulta de catalog.py y devuelve (DataFrame, metadatos)."""
-    for fn_name in ("load_field", "get_field", "query_gaia", "get_stars"):
+    for fn_name in ("query_field", "load_field", "get_field", "query_gaia", "get_stars"):
         fn = getattr(catalog_mod, fn_name, None)
         if callable(fn):
             out = fn(cfg["ra_deg"], cfg["dec_deg"], cfg["radius_deg"], cfg["mag_limit"])
@@ -40,7 +40,7 @@ def load_gaia_field(catalog_mod, cfg: dict):
             return out, {"source": "Gaia DR3"}
     raise AttributeError(
         "No se encontró una función de consulta esperada en catalog.py "
-        "(load_field, get_field, query_gaia o get_stars)."
+        "(query_field, load_field, get_field, query_gaia o get_stars)."
     )
 
 

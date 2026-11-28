@@ -3,6 +3,40 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+# Paleta compartida con la interfaz de STELLARIS.
+_FONDO = "#080D19"
+_CIELO = "#0B1427"
+_TEXTO = "#EAF0FF"
+_TEXTO_SUAVE = "#AAB9D6"
+_LAVANDA = "#B7A6F6"
+_REJILLA = "rgba(157,181,219,0.12)"
+
+_ETIQUETA = dict(
+    bgcolor="#142036",
+    bordercolor=_LAVANDA,
+    font=dict(color=_TEXTO, size=13, family="Arial"),
+    align="left",
+)
+
+
+def _tema_observatorio(fig, altura=None, margen=None):
+    """Aplica el tema visual sin modificar los datos de la figura."""
+    fig.update_layout(
+        template="plotly_dark",
+        paper_bgcolor=_FONDO,
+        plot_bgcolor=_FONDO,
+        font=dict(color=_TEXTO, family="Arial, sans-serif"),
+        title=dict(x=0.025, xanchor="left", font=dict(size=19, color=_TEXTO)),
+        legend=dict(bgcolor="rgba(0,0,0,0)", font=dict(color=_TEXTO_SUAVE)),
+        hoverlabel=_ETIQUETA,
+    )
+    if altura is not None:
+        fig.update_layout(height=altura)
+    if margen is not None:
+        fig.update_layout(margin=margen)
+    return fig
+
+
 
 def sky_path(
     path: pd.DataFrame,
@@ -115,23 +149,30 @@ def sky_path(
         title="Mapa polar de apuntamiento (montura altazimutal idealizada)",
         template="plotly_dark",
         polar=dict(
+            bgcolor=_CIELO,
             radialaxis=dict(
                 range=[0, 90],
                 tickvals=[0, 30, 60, 90],
                 ticktext=["90°", "60°", "30°", "0°"],
                 angle=45,
+                gridcolor=_REJILLA,
+                linecolor="#30425E",
+                tickfont=dict(color=_TEXTO_SUAVE),
             ),
             angularaxis=dict(
                 rotation=90,
                 direction="clockwise",
                 tickvals=[0, 90, 180, 270],
                 ticktext=["N (0°)", "E (90°)", "S (180°)", "O (270°)"],
+                gridcolor=_REJILLA,
+                linecolor="#30425E",
+                tickfont=dict(color=_TEXTO_SUAVE),
             ),
         ),
-        legend=dict(orientation="h", yanchor="bottom", y=-0.22, xanchor="center", x=0.5),
+        legend=dict(orientation="h", yanchor="top", y=-0.12, xanchor="center", x=0.5),
     )
 
-    return fig
+    return _tema_observatorio(fig, altura=560, margen=dict(l=45, r=45, t=75, b=100))
 
 def project(
     df: pd.DataFrame, ra_deg: float, dec_deg: float, radius_deg: float
@@ -219,6 +260,8 @@ def star_field(
                     "source_id": s_col["source_id"].astype(str).to_numpy(),
                     "g": m[has_color],
                     "bp_rp": bp_rp[has_color],
+                    "ra": s_col["ra"].to_numpy(dtype=float),
+                    "dec": s_col["dec"].to_numpy(dtype=float),
                 }
             )
             fig.add_trace(
@@ -241,10 +284,14 @@ def star_field(
                     ),
                     customdata=custom_col,
                     hovertemplate=(
-                        "Gaia %{customdata[0]}<br>"
-                        "G = %{customdata[1]:.2f}<br>"
-                        "BP − RP = %{customdata[2]:.2f}<br>"
-                        "x = %{x:.3f}°, y = %{y:.3f}°<extra></extra>"
+                        "<b>GAIA DR3 · Fuente estelar</b><br>"
+                        "ID: %{customdata[0]}<br>"
+                        "──────────────<br>"
+                        "Magnitud G: %{customdata[1]:.2f} mag<br>"
+                        "Índice BP − RP: %{customdata[2]:.2f} mag<br>"
+                        "RA: %{customdata[3]:.5f}°<br>"
+                        "Dec: %{customdata[4]:.5f}°<br>"
+                        "Plano tangente: %{x:.3f}°, %{y:.3f}°<extra></extra>"
                     ),
                 )
             )
@@ -255,6 +302,8 @@ def star_field(
                 {
                     "source_id": s_neu["source_id"].astype(str).to_numpy(),
                     "g": m[~has_color],
+                    "ra": s_neu["ra"].to_numpy(dtype=float),
+                    "dec": s_neu["dec"].to_numpy(dtype=float),
                 }
             )
             fig.add_trace(
@@ -266,10 +315,14 @@ def star_field(
                     marker=dict(size=size[~has_color], color="#CBD5E1", opacity=0.85),
                     customdata=custom_neu,
                     hovertemplate=(
-                        "Gaia %{customdata[0]}<br>"
-                        "G = %{customdata[1]:.2f}<br>"
-                        "BP − RP = N/D<br>"
-                        "x = %{x:.3f}°, y = %{y:.3f}°<extra></extra>"
+                        "<b>GAIA DR3 · Fuente estelar</b><br>"
+                        "ID: %{customdata[0]}<br>"
+                        "──────────────<br>"
+                        "Magnitud G: %{customdata[1]:.2f} mag<br>"
+                        "Índice BP − RP: no disponible<br>"
+                        "RA: %{customdata[2]:.5f}°<br>"
+                        "Dec: %{customdata[3]:.5f}°<br>"
+                        "Plano tangente: %{x:.3f}°, %{y:.3f}°<extra></extra>"
                     ),
                 )
             )
@@ -304,12 +357,12 @@ def star_field(
     mag_txt = f" | G ≤ {mag_limit:g}" if mag_limit is not None else ""
     fig.update_layout(
         title=(
-            f"Campo estelar (Gaia DR3) — Radio: {radius_deg:g}°{mag_txt} "
-            f"| Fuentes: {len(s)}"
+            "<b>Campo estelar · Gaia DR3</b><br>"
+            f"<sup>Radio: {radius_deg:g}°{mag_txt} | Fuentes: {len(s)}</sup>"
         ),
         template="plotly_dark",
         showlegend=has_neutral,
-        legend=dict(orientation="h", yanchor="top", y=-0.24, xanchor="center", x=0.5),
+        legend=dict(orientation="h", yanchor="top", y=-0.15, xanchor="center", x=0.5),
         margin=dict(l=60, r=40, t=65, b=110),
     )
     fig.update_xaxes(
@@ -329,7 +382,7 @@ def star_field(
         gridcolor="rgba(148,163,184,0.15)",
     )
 
-    return fig
+    return estilo_cielo(fig)
 
 def tracking_plot(
     track: pd.DataFrame,
@@ -348,7 +401,7 @@ def tracking_plot(
 
     if track.empty:
         fig.update_layout(title="Seguimiento temporal (sin datos)", template="plotly_dark")
-        return fig
+        return _tema_observatorio(fig, altura=560)
 
     allowed_mask = track["allowed"].astype(bool)
     blocked = track.loc[~allowed_mask]
@@ -432,7 +485,109 @@ def tracking_plot(
     fig.update_layout(
         title="Seguimiento temporal del objetivo (muestreo discreto)",
         template="plotly_dark",
-        legend=dict(orientation="h", yanchor="bottom", y=-0.22, xanchor="center", x=0.5),
+        legend=dict(orientation="h", yanchor="top", y=-0.16, xanchor="center", x=0.5),
     )
 
+    fig.update_xaxes(gridcolor=_REJILLA, zeroline=False, tickfont=dict(color=_TEXTO_SUAVE))
+    fig.update_yaxes(gridcolor=_REJILLA, zeroline=False, tickfont=dict(color=_TEXTO_SUAVE))
+    fig.update_annotations(font=dict(color=_TEXTO, size=13))
+    return _tema_observatorio(fig, altura=590, margen=dict(l=65, r=35, t=95, b=100))
+
+
+def estilo_cielo(fig):
+    """Mejora la presentación del campo sin cambiar sus fuentes ni proyección.
+
+    El brillo de los marcadores es una representación visual, no una
+    simulación óptica. El halo se dibuja en el propio marcador, por lo que
+    los grupos de fuentes conservan exactamente sus trazas originales.
+    """
+    colores = [
+        [0.0, "#9DC9FF"],
+        [0.30, "#DCEAFF"],
+        [0.50, "#FFFAEF"],
+        [0.76, "#FFD3A1"],
+        [1.0, "#FF9C85"],
+    ]
+
+    for tr in tuple(fig.data):
+        if tr.type not in ("scatter", "scattergl"):
+            continue
+        if "markers" not in (tr.mode or "") or tr.x is None or tr.y is None:
+            continue
+
+        x = np.asarray(tr.x)
+        y = np.asarray(tr.y)
+        if len(x) == 0:
+            continue
+
+        raw = tr.marker.size if tr.marker.size is not None else 3
+        original = np.broadcast_to(np.asarray(raw, dtype=float), (len(x),))
+        original = np.nan_to_num(original, nan=3, posinf=18, neginf=2)
+        s = np.clip(original * 0.46, 1.3, 7)
+
+        # El halo es un borde translúcido del propio marcador. Así no
+        # aparecen trazas decorativas que puedan confundirse con fuentes.
+        bright = np.argsort(s)[-min(30, len(x)):]
+        bright = bright[s[bright] >= 3.5]
+        glow = np.zeros(len(x), dtype=bool)
+        glow[bright] = True
+        halo_width = np.where(glow, np.minimum(s * 0.85, 5.5), 0.0)
+
+        tr.marker.update(
+            size=s,
+            sizemode="diameter",
+            sizeref=1,
+            sizemin=0,
+            symbol="circle",
+            line=dict(width=halo_width, color="rgba(176,203,255,0.14)"),
+            opacity=0.95,
+        )
+        # El degradado radial aclara el centro de las fuentes brillantes
+        # sin alterar el color BP-RP de referencia ni su escala.
+        if tr.type == "scatter" and glow.any():
+            tr.marker.gradient.update(
+                type=np.where(glow, "radial", "none").tolist(),
+                color="#F5F7FF",
+            )
+        tr.hoverlabel.update(_ETIQUETA)
+
+        color = tr.marker.color
+        if color is not None and np.asarray(color).dtype.kind in "fiu":
+            tr.marker.colorscale = colores
+            # Conservar la escala BP-RP original y su leyenda.
+            tr.marker.colorbar.update(
+                thickness=11,
+                len=0.68,
+                outlinewidth=0,
+                tickfont=dict(color=_TEXTO_SUAVE, size=11),
+                title=dict(font=dict(color=_TEXTO, size=12)),
+            )
+        else:
+            tr.marker.color = "#E5ECFF"
+
+    for shape in fig.layout.shapes:
+        if shape.type == "circle":
+            shape.line.update(color="#5978A4", width=1.2)
+            shape.update(fillcolor="rgba(19,32,63,0.30)", layer="below")
+
+    _tema_observatorio(
+        fig,
+        altura=690,
+        margen=dict(l=50, r=70, t=80, b=95),
+    )
+    fig.update_layout(hovermode="closest")
+    fig.update_xaxes(
+        showgrid=False,
+        zeroline=False,
+        constrain="domain",
+        tickfont=dict(color=_TEXTO_SUAVE),
+    )
+    fig.update_yaxes(
+        showgrid=False,
+        zeroline=False,
+        scaleanchor="x",
+        scaleratio=1,
+        constrain="domain",
+        tickfont=dict(color=_TEXTO_SUAVE),
+    )
     return fig

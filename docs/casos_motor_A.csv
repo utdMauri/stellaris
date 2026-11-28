@@ -1,0 +1,5 @@
+﻿caso,fecha_local,hora_local,zona,utc,lat_deg,lon_deg,height_m,ra_deg,dec_deg,min_alt_deg,max_alt_deg,max_ha_h,alt_deg,az_deg,ha_h,lst_h,estado,motivo
+Permitido,2026-11-27,21:00:00,America/Guayaquil,2026-11-28T02:00:00+00:00,-1.67,-78.65,2750.0,56.75,24.12,10,85,4,44.300312,53.017276,-2.587683,1.222945,PERMITIDO,
+Bajo el horizonte,2026-11-27,14:00:00,America/Guayaquil,2026-11-27T19:00:00+00:00,-1.67,-78.65,2750.0,56.75,24.12,10,85,4,-48.632318,54.017296,-9.606837,18.203779,BLOQUEADO,Objetivo bajo el horizonte geométrico: altitud -48.632°. | Ángulo horario -9.6068 h fuera del intervalo ±4 h.
+Exceso de H con altitud positiva,2026-11-28,04:00:00,America/Guayaquil,2026-11-28T09:00:00+00:00,-1.67,-78.65,2750.0,56.75,24.12,10,85,4,20.609373,296.691662,4.43148,8.242111,BLOQUEADO,Ángulo horario +4.4315 h fuera del intervalo ±4 h.
+Limite instrumental estricto,2026-11-27,21:00:00,America/Guayaquil,2026-11-28T02:00:00+00:00,-1.67,-78.65,2750.0,56.75,24.12,50,85,4,44.300312,53.017276,-2.587683,1.222945,BLOQUEADO,Altitud 44.300° inferior al límite instrumental de 50°.

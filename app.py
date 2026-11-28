@@ -7,6 +7,9 @@ import streamlit as st
 
 from audio import warning_wav
 
+from telescope import parse_ra, parse_dec, format_ra, format_dec, calculate_optics
+from mount import validate_mount, equatorial_trajectory, check_equatorial_path, sidereal_tracking
+
 try:
     from streamlit_folium import st_folium
     from map_picker import (
@@ -126,7 +129,7 @@ st.html("""
         <p class="stellaris-subtitle">Planifica el cielo antes de apuntar. Explora, valida y simula tu próximo campo de observación.</p>
         <div class="stellaris-chips">
             <span class="stellaris-chip">Simulación formativa</span>
-            <span class="stellaris-chip">Montura altazimutal idealizada</span>
+            <span class="stellaris-chip">Montura ecuatorial idealizada</span>
             <span class="stellaris-chip">Sin conexión a hardware</span>
         </div>
     </div>
@@ -296,22 +299,125 @@ with st.sidebar.form("setup"):
                              help="Ejemplo: America/Guayaquil. La fecha y hora se convertirán a UTC.")
 
     with st.expander("03 · Objetivo celeste (ICRS)", expanded=True):
-        ra_deg = st.number_input("RA (°)", min_value=0.0, max_value=360.0, value=56.75, step=0.1, format="%.4f",
-                                 help="Ascensión recta en grados: posición del objeto en el mapa celeste.")
-        dec_deg = st.number_input("Dec (°)", min_value=-90.0, max_value=90.0, value=24.12, step=0.1, format="%.4f",
-                                  help="Declinación en grados: posición al norte o al sur del ecuador celeste.")
+        ra_text = st.text_input(
+            "Ascensión recta (h:m:s)",
+            value="03:47:00",
+            help="Horas, minutos y segundos."
+        )
+
+        dec_text = st.text_input(
+            "Declinación (°:′:″)",
+            value="+24:07:12",
+            help="Grados, minutos y segundos de arco. Incluye el signo."
+        )
+
+        try:
+            ra_deg = parse_ra(ra_text)
+            dec_deg = parse_dec(dec_text)
+        except ValueError as exc:
+            st.error(f"Coordenadas inválidas: {exc}")
+            ra_deg = None
+            dec_deg = None
         st.caption("Valores iniciales: dirección aproximada al centro de las Pléyades (M45).")
 
     with st.expander("04 · Reposo y límites", expanded=False):
-        park_alt = st.number_input("Altitud de reposo (°)", min_value=0.0, max_value=90.0, value=30.0, step=1.0)
-        park_az = st.number_input("Azimut de reposo (°)", min_value=0.0, max_value=360.0, value=0.0, step=1.0)
+        st.caption("Montura ecuatorial idealizada")
+
+        park_ha = st.number_input(
+            "Ángulo horario de reposo (h)",
+            min_value=-12.0,
+            max_value=12.0,
+            value=-2.0,
+            step=0.1
+        )
+
+        park_dec = st.number_input(
+            "Declinación de reposo (°)",
+            min_value=-90.0,
+            max_value=90.0,
+            value=0.0,
+            step=1.0
+        )
         min_alt = st.number_input("Altitud mínima (°)", min_value=0.0, max_value=89.0, value=10.0, step=1.0)
         max_alt = st.number_input("Altitud máxima (°)", min_value=1.0, max_value=90.0, value=85.0, step=1.0)
-        st.caption("Límite del ángulo horario del reto: ±4 h (±60°).")
+        max_ha = st.number_input(
+            "Límite de ángulo horario (h)",
+            min_value=0.1,
+            max_value=4.0,
+            value=4.0,
+            step=0.1
+        )
 
-    with st.expander("05 · Campo Gaia", expanded=False):
-        radius_deg = st.number_input("Radio del campo (°)", min_value=0.05, max_value=2.0, value=1.0, step=0.05,
-                                     help="Radio angular del campo circular. El diámetro es el doble del radio.")
+        min_dec = st.number_input(
+            "Declinación mínima (°)",
+            min_value=-90.0,
+            max_value=90.0,
+            value=-90.0,
+            step=1.0
+        )
+
+        max_dec = st.number_input(
+            "Declinación máxima (°)",
+            min_value=-90.0,
+            max_value=90.0,
+            value=90.0,
+            step=1.0
+        )
+
+        st.caption(
+            "Los límites dependen de las características "
+            "del instrumento. El reto establece un límite "
+            "máximo de ±4 horas."
+        )
+
+    with st.expander("05 · Óptica del telescopio", expanded=False):
+
+        aperture_mm = st.number_input(
+            "Apertura del telescopio (mm)",
+            min_value=20.0,
+            max_value=2000.0,
+            value=150.0,
+            step=10.0
+        )
+
+        focal_length_mm = st.number_input(
+            "Distancia focal del telescopio (mm)",
+            min_value=100.0,
+            max_value=20000.0,
+            value=1000.0,
+            step=50.0
+        )
+
+        eyepiece_mm = st.number_input(
+            "Distancia focal del ocular (mm)",
+            min_value=2.0,
+            max_value=60.0,
+            value=25.0,
+            step=1.0
+        )
+
+        apparent_fov_deg = st.number_input(
+            "Campo aparente del ocular (°)",
+            min_value=20.0,
+            max_value=120.0,
+            value=50.0,
+            step=5.0
+        )
+
+    with st.expander("06 · Campo Gaia", expanded=False):
+        optics = calculate_optics(
+            aperture_mm,
+            focal_length_mm,
+            eyepiece_mm,
+            apparent_fov_deg
+        )
+
+        radius_deg = optics["field_radius_deg"]
+
+        st.caption(
+            "El radio de búsqueda en Gaia DR3 se calcula "
+            "a partir de la configuración óptica del telescopio."
+        )
         mag_limit = st.number_input("Magnitud límite (G)", min_value=1.0, max_value=21.0, value=15.0, step=0.5,
                                     help="Número G máximo de las fuentes que se consultarán. Valores G menores corresponden a fuentes más brillantes.")
 
@@ -341,6 +447,15 @@ if submitted:
     input_errors: list[str] = []
     if not (0.0 <= min_alt < max_alt <= 90.0):
         input_errors.append("Se requiere 0° ≤ altitud mínima < altitud máxima ≤ 90°.")
+
+    from astro import ideal_altaz
+
+    park_alt, park_az = ideal_altaz(
+        lat,
+        park_dec,
+        park_ha
+    )
+
     if not (min_alt <= park_alt <= max_alt):
         input_errors.append("La altitud de reposo debe estar dentro de los límites de altura.")
 
@@ -350,9 +465,31 @@ if submitted:
         local_dt = datetime.combine(day, hour, tzinfo=tz)
         utc = local_dt.astimezone(timezone.utc)
     except ZoneInfoNotFoundError:
-        input_errors.append(f"Zona horaria no reconocida: '{zone}'. Ejemplo: America/Guayaquil.")
+        input_errors.append(f"Zona horaria no reconocida: '{zone}'. Ejemplo: America/Guayaquil")
     except Exception as exc:
         input_errors.append(f"Fecha u hora inválida: {exc}")
+
+    if ra_deg is None or dec_deg is None:
+        input_errors.append(
+            "Introduce coordenadas astronómicas válidas"
+        )
+
+    if min_alt >= max_alt:
+        input_errors.append(
+            "La altitud mínima debe ser menor que la máxima."
+        )
+
+    if min_dec >= max_dec:
+        input_errors.append(
+            "La declinación mínima debe ser menor que la máxima."
+        )
+
+    if not 0.05 <= radius_deg <= 2.0:
+        input_errors.append(
+            "La configuración óptica produce un radio fuera "
+            "del rango de consulta Gaia de 0.05° a 2°. "
+            "Modifica la distancia focal o el ocular."
+        )
 
     if input_errors:
         for err in input_errors:
@@ -367,14 +504,31 @@ if submitted:
             "zone": zone.strip(),
             "ra_deg": 0.0 if ra_deg == 360.0 else float(ra_deg),
             "dec_deg": float(dec_deg),
-            "park_alt": float(park_alt),
-            "park_az": 0.0 if park_az == 360.0 else float(park_az),
+            "park_ha": float(park_ha),
+            "park_dec": float(park_dec),
+            "max_ha": float(max_ha),
+            "min_dec": float(min_dec),
+            "max_dec": float(max_dec),
             "min_alt": float(min_alt),
             "max_alt": float(max_alt),
             "radius_deg": float(radius_deg),
+            "aperture_mm": float(aperture_mm),
+            "focal_length_mm": float(focal_length_mm),
+            "eyepiece_mm": float(eyepiece_mm),
+            "apparent_fov_deg": float(apparent_fov_deg),
+            "optics": optics,
             "mag_limit": float(mag_limit),
         }
         st.session_state["config"] = cfg
+
+        for key in (
+            "result",
+            "astro_errors",
+            "gaia_df",
+            "gaia_meta",
+            "track_df"
+        ):
+            st.session_state.pop(key, None)
 
         astro_mod = load_module("astro")
         if astro_mod is not None:
@@ -387,7 +541,15 @@ if submitted:
                     cfg["ra_deg"],
                     cfg["dec_deg"],
                 )
-                errs = astro_mod.validate(res, cfg["min_alt"], cfg["max_alt"])
+                errs = validate_mount(
+                    res,
+                    cfg["dec_deg"],
+                    min_alt=cfg["min_alt"],
+                    max_alt=cfg["max_alt"],
+                    max_ha=cfg["max_ha"],
+                    min_dec=cfg["min_dec"],
+                    max_dec=cfg["max_dec"]
+                )
                 st.session_state["result"] = res
                 st.session_state["astro_errors"] = errs
             except Exception as exc:
@@ -400,7 +562,7 @@ astro_errors = st.session_state.get("astro_errors", [])
 
 if cfg is not None:
     st.caption(
-        f"**Observación activa** · RA {cfg['ra_deg']:.4f}° · Dec {cfg['dec_deg']:.4f}° "
+        f"**Observación activa** · RA {format_ra(cfg['ra_deg'])} · Dec {format_dec(cfg['dec_deg'])} "
         f"· {cfg['utc'].strftime('%d/%m/%Y %H:%M UTC')}"
     )
 else:
@@ -426,7 +588,7 @@ with tab_estado:
         st.caption(
             f"Instante UTC: **{cfg['utc'].strftime('%Y-%m-%d %H:%M:%S UTC')}** | "
             f"Observatorio: ({cfg['lat']:.4f}°, {cfg['lon']:.4f}°, {cfg['height_m']:.0f} m) | "
-            f"Objetivo ICRS: RA {cfg['ra_deg']:.4f}°, Dec {cfg['dec_deg']:.4f}°"
+            f"Objetivo ICRS: RA {format_ra(cfg['ra_deg'])}, Dec {format_dec(cfg['dec_deg'])}"
         )
         if not MODULES["astro"]:
             st.warning(
@@ -452,6 +614,53 @@ with tab_estado:
                     "APUNTAMIENTO PERMITIDO: el objetivo cumple los límites de altitud y ángulo horario."
                 )
 
+    if cfg is not None and "optics" in cfg:
+
+        st.divider()
+        st.subheader("Configuración óptica")
+
+        optical = cfg["optics"]
+
+        o1, o2, o3 = st.columns(3)
+
+        o1.metric(
+            "Aumentos",
+            f"{optical['magnification']:.1f}×"
+        )
+
+        o2.metric(
+            "Relación focal",
+            f"f/{optical['focal_ratio']:.2f}"
+        )
+
+        o3.metric(
+            "Campo de visión",
+            f"{optical['true_fov_deg']:.3f}°"
+        )
+
+        o4, o5, o6 = st.columns(3)
+
+        o4.metric(
+            "Resolución teórica",
+            f"{optical['resolution_arcsec']:.3f}″"
+        )
+
+        o5.metric(
+            "Pupila de salida",
+            f"{optical['exit_pupil_mm']:.2f} mm"
+        )
+
+        o6.metric(
+            "Radio de consulta Gaia",
+            f"{optical['field_radius_deg']:.3f}°"
+        )
+
+        st.caption(
+            "Modelo óptico idealizado. Resolución calculada "
+            "mediante el criterio de Rayleigh a 550 nm. "
+            "El campo de visión es una aproximación."
+        )
+
 with tab_tray:
     st.subheader("Trayectoria de apuntamiento")
     st.caption("Visualiza el recorrido desde la posición de reposo hasta la dirección del objetivo.")
@@ -471,14 +680,26 @@ with tab_tray:
     else:
         motion_mod = load_module("motion")
         plots_mod = load_module("plots")
-        path = motion_mod.trajectory(
-            cfg["park_alt"],
-            cfg["park_az"],
-            result["alt_deg"],
-            result["az_deg"],
-            n=101,
+        path = equatorial_trajectory(
+            cfg["lat"],
+            cfg["park_ha"],
+            cfg["park_dec"],
+            result["ha_h"],
+            cfg["dec_deg"],
+            n=101
         )
-        path_errors = motion_mod.check_path(path, cfg["min_alt"], cfg["max_alt"])
+
+        path_errors = [
+            f"Punto {item['point']}: {item['reason']}"
+            for item in check_equatorial_path(
+                path,
+                min_alt=cfg["min_alt"],
+                max_alt=cfg["max_alt"],
+                max_ha=cfg["max_ha"],
+                min_dec=cfg["min_dec"],
+                max_dec=cfg["max_dec"]
+            )
+        ]
 
         if path_errors:
             st.error("TRAYECTORIA BLOQUEADA: " + "; ".join(path_errors))
@@ -500,6 +721,25 @@ with tab_tray:
             c1.metric("Avance", f"{progreso} %", border=True)
             c2.metric("Altitud actual", f"{punto['alt_deg']:.2f}°", border=True)
             c3.metric("Azimut actual", f"{punto['az_deg']:.2f}°", border=True)
+            e1, e2, e3 = st.columns(3)
+
+            e1.metric(
+                "Ángulo horario",
+                f"{punto['ha_h']:+.3f} h",
+                border=True
+            )
+
+            e2.metric(
+                "Eje polar",
+                f"{punto['polar_angle_deg']:+.2f}°",
+                border=True
+            )
+
+            e3.metric(
+                "Declinación actual",
+                format_dec(punto["dec_deg"]),
+                border=True
+            )
 
             fig = plots_mod.sky_path(
                 path,
@@ -605,18 +845,25 @@ with tab_seg:
 
         if st.button("Simular seguimiento", type="primary"):
             try:
-                track_df = motion_mod.track_target(
-                    cfg["lat"],
-                    cfg["lon"],
-                    cfg["height_m"],
-                    cfg["utc"],
-                    cfg["ra_deg"],
-                    cfg["dec_deg"],
-                    cfg["min_alt"],
-                    cfg["max_alt"],
+                track_df = sidereal_tracking(
+                    latitude_deg=cfg["lat"],
+                    initial_ha_h=result["ha_h"],
+                    dec_deg=cfg["dec_deg"],
                     duration_min=int(duration_min),
                     step_min=int(step_min),
+                    min_alt=cfg["min_alt"],
+                    max_alt=cfg["max_alt"],
+                    max_ha=cfg["max_ha"],
+                    min_dec=cfg["min_dec"],
+                    max_dec=cfg["max_dec"]
                 )
+
+                from datetime import timedelta
+
+                track_df["time"] = [
+                    cfg["utc"] + timedelta(minutes=float(m))
+                    for m in track_df["minute"]
+                ]
                 st.session_state["track_df"] = track_df
             except Exception as exc:
                 st.error(f"Error al simular seguimiento: {exc}")
@@ -640,7 +887,12 @@ with tab_seg:
                     f"Primer bloqueo a los **{int(first_bad['minute'])} min** "
                     f"({first_bad['time'].strftime('%H:%M UTC')}): {first_bad['reason']}"
                 )
-            fig = plots_mod.tracking_plot(track_df, cfg["min_alt"], cfg["max_alt"])
+            fig = plots_mod.tracking_plot(
+                track_df,
+                cfg["min_alt"],
+                cfg["max_alt"],
+                max_ha=cfg["max_ha"]
+            )
             st.plotly_chart(fig, width="stretch", theme=None)
             with st.expander("Tabla de muestras de seguimiento"):
                 st.dataframe(track_df, width="stretch", hide_index=True)
@@ -649,7 +901,7 @@ with tab_ciencia:
     st.subheader("Base astronómica y alcance de la simulación")
     st.markdown(
         """
-        **STELLARIS** modela el apuntamiento y seguimiento de una **montura altazimutal idealizada**
+        **STELLARIS** modela el apuntamiento y seguimiento de una **montura ecuatorial idealizada**
         con fines formativos. No envía comandos a telescopios reales ni modela errores mecánicos,
         refracción atmosférica avanzada o guiado fino.
         """
@@ -709,4 +961,3 @@ with tab_ciencia:
 
 st.divider()
 st.caption("STELLARIS · CoAfina 2026 · Simulación educativa de observaciones astronómicas.")
-

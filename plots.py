@@ -3,6 +3,8 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from telescope import format_ra, format_dec
+
 # Paleta compartida con la interfaz de STELLARIS.
 _FONDO = "#080D19"
 _CIELO = "#0B1427"
@@ -146,7 +148,7 @@ def sky_path(
             )
 
     fig.update_layout(
-        title="Mapa polar de apuntamiento (montura altazimutal idealizada)",
+        title="Trayectoria ecuatorial proyectada sobre el cielo local",
         template="plotly_dark",
         polar=dict(
             bgcolor=_CIELO,
@@ -260,8 +262,8 @@ def star_field(
                     "source_id": s_col["source_id"].astype(str).to_numpy(),
                     "g": m[has_color],
                     "bp_rp": bp_rp[has_color],
-                    "ra": s_col["ra"].to_numpy(dtype=float),
-                    "dec": s_col["dec"].to_numpy(dtype=float),
+                    "ra": s_col["ra"].map(format_ra).to_numpy(),
+                    "dec": s_col["dec"].map(format_dec).to_numpy(),
                 }
             )
             fig.add_trace(
@@ -289,8 +291,8 @@ def star_field(
                         "──────────────<br>"
                         "Magnitud G: %{customdata[1]:.2f} mag<br>"
                         "Índice BP − RP: %{customdata[2]:.2f} mag<br>"
-                        "RA: %{customdata[3]:.5f}°<br>"
-                        "Dec: %{customdata[4]:.5f}°<br>"
+                        "RA: %{customdata[3]}<br>"
+                        "Dec: %{customdata[4]}<br>"
                         "Plano tangente: %{x:.3f}°, %{y:.3f}°<extra></extra>"
                     ),
                 )
@@ -302,8 +304,8 @@ def star_field(
                 {
                     "source_id": s_neu["source_id"].astype(str).to_numpy(),
                     "g": m[~has_color],
-                    "ra": s_neu["ra"].to_numpy(dtype=float),
-                    "dec": s_neu["dec"].to_numpy(dtype=float),
+                    "ra": s_neu["ra"].map(format_ra).to_numpy(),
+                    "dec": s_neu["dec"].map(format_dec).to_numpy(),
                 }
             )
             fig.add_trace(
@@ -320,8 +322,8 @@ def star_field(
                         "──────────────<br>"
                         "Magnitud G: %{customdata[1]:.2f} mag<br>"
                         "Índice BP − RP: no disponible<br>"
-                        "RA: %{customdata[2]:.5f}°<br>"
-                        "Dec: %{customdata[3]:.5f}°<br>"
+                        "RA: %{customdata[2]}<br>"
+                        "Dec: %{customdata[3]}<br>"
                         "Plano tangente: %{x:.3f}°, %{y:.3f}°<extra></extra>"
                     ),
                 )

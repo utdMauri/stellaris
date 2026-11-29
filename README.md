@@ -3,6 +3,7 @@
 Aplicación web educativa para planificar, validar y simular observaciones astronómicas antes de apuntar un telescopio. Desarrollada por el equipo **Discípulos de Richard Feynman** para el **Reto 11 del Hackathon Latinoamericano de Datos Abiertos — CoAfina 2026**.
 
 * **Aplicación en línea:** [https://stellaris-coafina-2026.streamlit.app/](https://stellaris-coafina-2026.streamlit.app/)
+* **Video de presentación (YouTube):** [Ver demostración de STELLARIS](https://youtu.be/XYnfcfVVpM8)
 * **Alcance:** simulación formativa con modelos idealizados de montura y óptica; no envía comandos a hardware real ni sustituye protocolos mecánicos de seguridad.
 
 ---

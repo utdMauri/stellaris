@@ -31,7 +31,6 @@ def query_field(ra_deg, dec_deg, radius_deg, mag_limit):
         df["source_id"] = df["source_id"].astype(str)
         return df
     except Exception:
-        # Respaldo oficial via VizieR (Mirror Harvard) usando Gaia DR3 (I/355/gaiadr3)
         v = Vizier(
             columns=["Source", "RA_ICRS", "DE_ICRS", "Gmag", "BP-RP"],
             column_filters={"Gmag": f"<={float(mag_limit)}"},
@@ -58,5 +57,5 @@ def load_cached(path):
     df = pd.read_csv(path, dtype={"source_id": str})
     required = {"source_id", "ra", "dec", "phot_g_mean_mag", "bp_rp"}
     if not required.issubset(df.columns):
-        raise ValueError("Columnas Gaia incompletas")
+        raise ValueError("Columnas Vizier incom")
     return df
